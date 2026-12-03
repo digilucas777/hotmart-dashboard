@@ -46,6 +46,20 @@ export async function POST(request: Request) {
   if (workerSub && !isValidHostname(workerSub)) {
     return NextResponse.json({ error: 'subdomínio do Worker inválido (ex: track.minhaloja.com.br)' }, { status: 400 })
   }
+  // Trava: o mesmo endereço de rastreador em 2 instalações faz a publicação da nova
+  // "roubar" o endereço da antiga, que para de rastrear sem aviso (03/12/2026).
+  // Nova instalação no mesmo domínio usa track1., track2. ...
+  if (workerSub) {
+    let dupQ = supabase.from('track_installations').select('id, nome').eq('worker_subdomain', workerSub)
+    if (body.id) dupQ = dupQ.neq('id', body.id)
+    const { data: dup } = await dupQ.limit(1)
+    if (dup && dup.length) {
+      const base = workerSub.replace(/^[^.]+\./, '')
+      return NextResponse.json({
+        error: `O endereço ${workerSub} já é usado pela instalação "${dup[0].nome}". Para outra instalação no mesmo domínio, use track1.${base} (ou track2., track3. ...).`,
+      }, { status: 409 })
+    }
+  }
   if ((body.nome ?? '').length > 120) {
     return NextResponse.json({ error: 'nome muito longo' }, { status: 400 })
   }

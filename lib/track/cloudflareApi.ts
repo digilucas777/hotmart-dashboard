@@ -134,23 +134,35 @@ const META_REDES = ['2a03:2880::/32', '2620:0:1c00::/40', '31.13.24.0/21', '31.1
   '185.89.216.0/22', '204.15.20.0/22']
 const REGRA_META_REF = 'bloqueia_meta_no_rastreador'
 
+// Endereços de rastreador já protegidos pela regra (uma regra por domínio, várias
+// instalações no mesmo domínio: track., track1., track2.). Lê os dois formatos.
+function hostsDaRegra(expr: string | undefined): string[] {
+  const m = /http\.host (?:eq "([^"]+)"|in \{([^}]*)\})/.exec(expr ?? '')
+  if (!m) return []
+  return m[1] ? [m[1]] : [...m[2].matchAll(/"([^"]+)"/g)].map(x => x[1])
+}
+
 export async function ensureMetaBlockRule(token: string, zoneId: string, hostname: string): Promise<{ ok: boolean; error?: string }> {
+  const json = { 'Content-Type': 'application/json' }
+  const ep = await cfFetch<{ id: string; rules?: { id: string; ref?: string; expression?: string }[] }>(`/zones/${zoneId}/rulesets/phases/http_request_firewall_custom/entrypoint`, token)
+  const atual = ep.success ? (ep.result.rules ?? []).find(x => x.ref === REGRA_META_REF) : undefined
+  // Mantém os rastreadores que já estavam na regra: antes, publicar uma 2ª instalação
+  // no mesmo domínio trocava o endereço e tirava a proteção da 1ª (03/12/2026).
+  const hosts = [...new Set([...hostsDaRegra(atual?.expression), hostname])]
+  const hostExpr = hosts.length === 1 ? `http.host eq "${hosts[0]}"` : `http.host in {${hosts.map(h => `"${h}"`).join(' ')}}`
   const rule = {
     ref: REGRA_META_REF,
     description: 'Rastreador: bloqueia o robô revisor de anúncio da Meta (não conta no limite do Worker)',
     action: 'block',
     enabled: true,
-    expression: `(http.host eq "${hostname}" and ip.src in {${META_REDES.join(' ')}})`,
+    expression: `(${hostExpr} and ip.src in {${META_REDES.join(' ')}})`,
   }
-  const json = { 'Content-Type': 'application/json' }
-  const ep = await cfFetch<{ id: string; rules?: { id: string; ref?: string }[] }>(`/zones/${zoneId}/rulesets/phases/http_request_firewall_custom/entrypoint`, token)
   let r: CfResult<unknown>
   if (!ep.success) {
     // 10003 = o domínio ainda não tem nenhuma regra: cria o conjunto já com esta
     if (!ep.errors?.some(e => e.code === 10003)) return { ok: false, error: ep.errors?.[0]?.message ?? 'sem permissão de WAF no token' }
     r = await cfFetch(`/zones/${zoneId}/rulesets/phases/http_request_firewall_custom/entrypoint`, token, { method: 'PUT', headers: json, body: JSON.stringify({ rules: [rule] }) })
   } else {
-    const atual = (ep.result.rules ?? []).find(x => x.ref === REGRA_META_REF)
     r = atual
       ? await cfFetch(`/zones/${zoneId}/rulesets/${ep.result.id}/rules/${atual.id}`, token, { method: 'PATCH', headers: json, body: JSON.stringify(rule) })
       : await cfFetch(`/zones/${zoneId}/rulesets/${ep.result.id}/rules`, token, { method: 'POST', headers: json, body: JSON.stringify(rule) })
