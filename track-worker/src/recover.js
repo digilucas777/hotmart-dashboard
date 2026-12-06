@@ -62,3 +62,23 @@ export async function buscarOrigemDoAparelho(kv, { ip, userAgent, sessionId, ago
 }
 
 export { temOrigem }
+
+// Ligação e-mail -> visita pelos avisos da plataforma (06/12/2026).
+//
+// Achado real: o pop-up de desconto da Hotmart ("exit pop-up") abre um
+// checkout novo, com outra oferta, que perde o "sck" da visita. A venda chega
+// sem nada que aponte pra visita e vai pra Meta sem o clique do anúncio.
+//
+// Solução: os avisos que chegam ANTES da compra (abandono de carrinho,
+// aguardando pagamento, expirada, cancelada, atrasada) trazem o e-mail e o sck
+// do checkout original. Quando a visita desse sck existe, o e-mail passa a
+// apontar pra ela, e a compra que chegar sem sck acha a visita pelo e-mail.
+// O aviso vem autenticado pela plataforma, então pode sobrescrever.
+export async function ligarEmailAVisita(kv, { email, sck, ttlSeconds }) {
+  if (!kv || typeof email !== 'string' || !email.includes('@') || email.length > 254) return false
+  if (typeof sck !== 'string' || !/^[0-9a-zA-Z-]{8,128}$/.test(sck)) return false
+  const sessao = await kv.get(`sid:${sck}`)
+  if (!sessao) return false
+  await kv.put(`email:${await sha256Hex(email)}`, sessao, { expirationTtl: ttlSeconds })
+  return true
+}

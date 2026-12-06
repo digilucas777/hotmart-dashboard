@@ -3,7 +3,7 @@ import { WORKER_VERSION } from './version.js'
 import { buildSnippet } from './snippet.js'
 import { normalizePhone, resolveBuyerCountry } from './phone.js'
 import { isBotRequest } from './bots.js'
-import { buscarOrigemDoAparelho, registrarOrigemDoAparelho, temOrigem } from './recover.js'
+import { buscarOrigemDoAparelho, ligarEmailAVisita, registrarOrigemDoAparelho, temOrigem } from './recover.js'
 
 
 function json(data, status = 200, extraHeaders) {
@@ -434,6 +434,15 @@ async function handleMonitor(request, env, ctx) {
   return json({ ok: true }, 200, cors)
 }
 
+// Roda em segundo plano: uma falha aqui nunca atrasa nem derruba o webhook.
+function ligarEmailDoAviso(ctx, env, email, sck) {
+  if (!env.SESSIONS || !email || !sck) return
+  const ttlSeconds = (Number(env.SESSION_TTL_DAYS) || 7) * 86400
+  ctx.waitUntil(ligarEmailAVisita(env.SESSIONS, { email, sck, ttlSeconds }).catch(err => {
+    if (env.DIAGNOSTICO_ATIVO === 'true') console.error('[Rastreamento] falha ao ligar e-mail à visita:', err)
+  }))
+}
+
 async function handleHotmartWebhook(request, env, ctx) {
   if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405)
   const url = new URL(request.url)
@@ -452,6 +461,10 @@ async function handleHotmartWebhook(request, env, ctx) {
   }
 
   const body = await readJsonCapped(request)
+  // Avisos antes da compra (abandono, aguardando pagamento, expirada...) ligam
+  // o e-mail à visita: a compra do pop-up de desconto chega sem sck e acha a
+  // visita pelo e-mail (recover.js).
+  if (body && body.event !== 'PURCHASE_APPROVED') ligarEmailDoAviso(ctx, env, body?.data?.buyer?.email, body?.data?.purchase?.origin?.sck || body?.data?.origin?.sck || body?.data?.sck)
   if (!body || body.event !== 'PURCHASE_APPROVED') return json({ ok: true, ignored: true })
 
   const buyer = body.data?.buyer || {}
