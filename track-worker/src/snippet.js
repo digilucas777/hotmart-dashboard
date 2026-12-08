@@ -249,10 +249,13 @@ export function buildSnippet({ sessionTtlDays, triggers, checkoutDomains, worker
   try {
     if (navigator.webdriver || new RegExp(${jsString(BOT_UA_PATTERN)}, 'i').test(navigator.userAgent || '')) return;
   } catch (e) {}
-  // Visita de servidor (nuvem) ou Chrome de computador muito velho, sem clique em
-  // anúncio: robô de varredura. Quem veio do anúncio (fbclid ou _fbc) nunca sai aqui.
+  // Visita de servidor (nuvem) ou Chrome de computador muito velho, sem nenhum sinal
+  // de gente de verdade: robô de varredura. Quem veio de anúncio (fbclid/_fbc), de link
+  // com UTM ou de outro site (Instagram, Facebook, Google...) nunca sai aqui.
   try {
-    var adClick = /[?&]fbclid=/.test(location.search) || /(?:^|; )_fbc=/.test(document.cookie) || !!localStorage.getItem('_fbc');
+    var refTs = '';
+    try { refTs = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) {}
+    var adClick = /[?&](fbclid|gclid|ttclid|utm_[a-z]+)=/i.test(location.search) || /(?:^|; )(_fbc|_ht_utm)=/.test(document.cookie) || !!localStorage.getItem('_fbc') || (!!refTs && refTs !== location.hostname);
     if (!adClick) {
       if (${datacenter ? 'true' : 'false'}) return;
       var uaTs = navigator.userAgent || '', chromeTs = uaTs.match(/Chrome\\/(\\d+)\\./);
@@ -409,6 +412,7 @@ ${pixelLoaderCode}
       fbp: fbp,
       fbc: fbc,
       url: location.href,
+      ref: document.referrer || '',
       utm: utm,
       src: src,
       new_session: isNewSession(),

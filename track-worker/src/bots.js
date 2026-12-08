@@ -76,8 +76,21 @@ export function chromeDesktopDesatualizado(userAgent, agoraMs = Date.now()) {
   return !!m && Number(m[1]) < minChromeAtual(agoraMs)
 }
 
-export function veioDeAnuncio({ url, fbc }) {
-  return !!fbc || /[?&]fbclid=/.test(String(url || ''))
+// Sinal de gente de verdade: clique em anúncio (fbclid/_fbc), link com UTM ou chegada
+// vinda de outro site (Instagram, Facebook, Google...). Com qualquer um deles a visita
+// nunca é barrada pelo filtro de servidor/Chrome velho.
+export function veioDeAnuncio({ url, fbc, utm, ref }) {
+  if (fbc) return true
+  if (/[?&](fbclid|gclid|ttclid|utm_[a-z]+)=/i.test(String(url || ''))) return true
+  if (utm && typeof utm === 'object' && Object.values(utm).some(v => v)) return true
+  try {
+    if (ref) {
+      const r = new URL(String(ref)).hostname
+      const h = url ? new URL(String(url)).hostname : ''
+      if (r && r !== h) return true
+    }
+  } catch {}
+  return false
 }
 
 // Robô provável: servidor ou Chrome de computador muito velho. Quem veio de clique em

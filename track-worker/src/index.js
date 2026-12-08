@@ -217,7 +217,7 @@ async function handleCollect(request, env, ctx) {
   // Facebook e não grava sessão no KV (cada gravação conta no limite da
   // Cloudflare). Só avisa o painel, que mostra quantos robôs foram ignorados.
   // Servidor ou Chrome muito velho, sem clique em anúncio: também é robô (ver bots.js).
-  const suspeito = isSuspeitoSemAnuncio({ asn: request.cf?.asn, userAgent, adClick: veioDeAnuncio({ url: body.url, fbc: body.fbc }) })
+  const suspeito = isSuspeitoSemAnuncio({ asn: request.cf?.asn, userAgent, adClick: veioDeAnuncio({ url: body.url, fbc: body.fbc, utm: body.utm, ref: body.ref }) })
   if (isBotRequest(userAgent, ip) || suspeito) {
     const utmBot = body.utm || {}
     sendToIngest(ctx, env, {
