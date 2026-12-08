@@ -52,7 +52,7 @@ const PARTS: Part[] = [
       },
       {
         id: 'c2',
-        text: 'Com o Pixel selecionado, abra a aba "Configurações", desça até "Configurar integração direta" e clique em "Gerar token de acesso". Marque o seu pixel em "Selecionar conjunto de dados" e clique em "Gerar token de acesso" de novo. Copie e guarde com cuidado (a Meta mostra só uma vez). Se der "Falha ao gerar o token de acesso", troque no topo para o portfólio (empresa) dono do pixel.',
+        text: 'Com o Pixel selecionado, abra a aba "Configurações", desça até "Configurar integração direta" e clique em "Gerar token de acesso". Marque o seu pixel em "Selecionar conjunto de dados" e clique em "Gerar token de acesso" de novo. Copie e guarde com cuidado (a Meta mostra só uma vez). Se der "Falha ao gerar o token de acesso", troque no topo para o portfólio (empresa) dono do pixel. Ainda em "Configurações", deixe "Configuração básica" e "Eventos automáticos" como Desativado e "Cookies internos" ativado. Ao criar um pixel novo, desmarque a caixinha que conecta todos os conjuntos de dados à API de Conversões, para a venda não chegar duplicada.',
       },
       {
         id: 'c3',
