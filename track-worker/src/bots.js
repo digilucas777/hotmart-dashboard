@@ -50,3 +50,40 @@ export function isBotRequest(userAgent, ip) {
   if (isBotUserAgent(userAgent)) return true
   return isMetaInfraIp(ip)
 }
+
+// Visita de servidor (nuvem) em vez de internet de casa ou de celular: Amazon,
+// Google Cloud, Azure, DigitalOcean... Conferido em 08/12/2026 (Iron Bench, domínio
+// novo e sem tráfego): logo depois do certificado chegaram visitas da Amazon (Boardman)
+// e de uma faixa de varredura com Chrome 117 (Glenview). Fica de fora a Cloudflare
+// (WARP, app 1.1.1.1) e a rede principal do Google (tradutor), que gente real usa.
+export const DATACENTER_ASNS = new Set([
+  16509, 14618, 8987, // Amazon AWS
+  396982, // Google Cloud
+  8075, // Microsoft Azure
+  14061, 63949, 20473, 16276, 24940, 51167, 31898, // DigitalOcean, Linode, Vultr, OVH, Hetzner, Contabo, Oracle
+  45102, 37963, 132203, 12876, 60781, 9009, 36352, // Alibaba, Tencent, Scaleway, Leaseweb, M247, ColoCrossing
+])
+
+// Chrome de computador com 2 anos ou mais de atraso: ele se atualiza sozinho, então
+// versão velha assim é quase sempre robô. Celular fica de fora (aparelho antigo é real).
+export function minChromeAtual(agoraMs = Date.now()) {
+  // Chrome 130 saiu em 15/10/2024 e sai uma versão nova a cada 4 semanas.
+  return 130 + Math.floor((agoraMs - Date.UTC(2024, 9, 15)) / (28 * 86400000)) - 26
+}
+export function chromeDesktopDesatualizado(userAgent, agoraMs = Date.now()) {
+  if (typeof userAgent !== 'string' || /Mobile|Android|iPhone|iPad|CriOS|EdgiOS/i.test(userAgent)) return false
+  const m = userAgent.match(/Chrome\/(\d+)\./)
+  return !!m && Number(m[1]) < minChromeAtual(agoraMs)
+}
+
+export function veioDeAnuncio({ url, fbc }) {
+  return !!fbc || /[?&]fbclid=/.test(String(url || ''))
+}
+
+// Robô provável: servidor ou Chrome de computador muito velho. Quem veio de clique em
+// anúncio (fbclid ou _fbc) nunca entra aqui, mesmo usando VPN: assim nenhum lead de
+// anúncio perde o rastreio.
+export function isSuspeitoSemAnuncio({ asn, userAgent, adClick }) {
+  if (adClick) return false
+  return DATACENTER_ASNS.has(Number(asn)) || chromeDesktopDesatualizado(userAgent)
+}

@@ -2,7 +2,7 @@ import { sha256Hex } from './hash.js'
 import { WORKER_VERSION } from './version.js'
 import { buildSnippet } from './snippet.js'
 import { normalizePhone, resolveBuyerCountry } from './phone.js'
-import { isBotRequest } from './bots.js'
+import { isBotRequest, isSuspeitoSemAnuncio, veioDeAnuncio, DATACENTER_ASNS, minChromeAtual } from './bots.js'
 import { buscarOrigemDoAparelho, ligarEmailAVisita, registrarOrigemDoAparelho, temOrigem } from './recover.js'
 
 
@@ -37,9 +37,10 @@ function handleSnippet(request, env) {
   const workerOrigin = new URL(request.url).origin
   const pixelIds = parseEnvJson(env.PIXEL_IDS_JSON, [])
   const purchaseProductIds = parseEnvJson(env.PURCHASE_PRODUCT_IDS_JSON, [])
-  const body = buildSnippet({ sessionTtlDays, triggers, checkoutDomains, workerOrigin, pixelIds, defaultContentId: purchaseProductIds[0] || null })
+  const datacenter = DATACENTER_ASNS.has(Number(request.cf?.asn))
+  const body = buildSnippet({ sessionTtlDays, triggers, checkoutDomains, workerOrigin, pixelIds, defaultContentId: purchaseProductIds[0] || null, datacenter, minChrome: minChromeAtual() })
   return new Response(body, {
-    headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=300' },
+    headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'private, max-age=300' },
   })
 }
 
@@ -215,7 +216,9 @@ async function handleCollect(request, env, ctx) {
   // Robô (verificador de anúncios da Meta, Google, Ahrefs...): não manda pro
   // Facebook e não grava sessão no KV (cada gravação conta no limite da
   // Cloudflare). Só avisa o painel, que mostra quantos robôs foram ignorados.
-  if (isBotRequest(userAgent, ip)) {
+  // Servidor ou Chrome muito velho, sem clique em anúncio: também é robô (ver bots.js).
+  const suspeito = isSuspeitoSemAnuncio({ asn: request.cf?.asn, userAgent, adClick: veioDeAnuncio({ url: body.url, fbc: body.fbc }) })
+  if (isBotRequest(userAgent, ip) || suspeito) {
     const utmBot = body.utm || {}
     sendToIngest(ctx, env, {
       event_name: body.event_name,

@@ -229,7 +229,7 @@ function buildCheckoutDecoratorCode(checkoutDomains) {
   })();`
 }
 
-export function buildSnippet({ sessionTtlDays, triggers, checkoutDomains, workerOrigin, pixelIds, defaultContentId }) {
+export function buildSnippet({ sessionTtlDays, triggers, checkoutDomains, workerOrigin, pixelIds, defaultContentId, datacenter = false, minChrome = 0 }) {
   const sessionTtlSeconds = Math.max(1, Number(sessionTtlDays) || 7) * 86400
   const triggerCode = (triggers || []).map(buildTriggerCode).join('\n')
   const checkoutDecoratorCode = buildCheckoutDecoratorCode(checkoutDomains)
@@ -248,6 +248,16 @@ export function buildSnippet({ sessionTtlDays, triggers, checkoutDomains, worker
   // sai antes de carregar o pixel, então nada dele chega no Facebook.
   try {
     if (navigator.webdriver || new RegExp(${jsString(BOT_UA_PATTERN)}, 'i').test(navigator.userAgent || '')) return;
+  } catch (e) {}
+  // Visita de servidor (nuvem) ou Chrome de computador muito velho, sem clique em
+  // anúncio: robô de varredura. Quem veio do anúncio (fbclid ou _fbc) nunca sai aqui.
+  try {
+    var adClick = /[?&]fbclid=/.test(location.search) || /(?:^|; )_fbc=/.test(document.cookie) || !!localStorage.getItem('_fbc');
+    if (!adClick) {
+      if (${datacenter ? 'true' : 'false'}) return;
+      var uaTs = navigator.userAgent || '', chromeTs = uaTs.match(/Chrome\\/(\\d+)\\./);
+      if (chromeTs && !/Mobile|Android|iPhone|iPad|CriOS|EdgiOS/i.test(uaTs) && Number(chromeTs[1]) < ${Number(minChrome) || 0}) return;
+    }
   } catch (e) {}
   // Precisa ser uma URL absoluta pro domínio do Worker: esse script roda no
   // contexto da PÁGINA que o carregou (ex: lecoursdejoy.store), não no
