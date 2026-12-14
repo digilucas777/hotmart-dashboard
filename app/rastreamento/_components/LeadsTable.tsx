@@ -399,7 +399,7 @@ export function LeadsTable({ installationId, start, end, refreshTick }: {
           title="Mostra só quem deixou nome, e-mail ou telefone (compra, pagamento recusado, boleto/pix, abandono), pra recuperação de venda"
           className={`rounded-full px-3 py-1 text-[11px] font-semibold ring-1 transition-colors ${comDados ? 'bg-indigo-500 text-white ring-indigo-500' : 'text-slate-400 ring-white/10 hover:text-slate-200'}`}
         >
-          {comDados ? '✓ ' : ''}Só com dados do cliente
+          {comDados ? '✓ ' : ''}Contém dados do cliente
         </button>
         <span className="mx-0.5 w-px self-stretch bg-white/10" />
         {STATUS.map(s => (
