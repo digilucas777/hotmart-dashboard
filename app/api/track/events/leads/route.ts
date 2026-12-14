@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { getAuthenticatedUser } from '@/app/api/meta/_utils'
 import { canManageTracking } from '@/app/api/track/_utils'
 
-const STATUS = ['comprou', 'checkout', 'abandonou', 'carrinho', 'engajou', 'visitou']
+const STATUS = ['comprou', 'recusado', 'checkout', 'abandonou', 'carrinho', 'engajou', 'visitou']
 
 // Lista de leads do painel (uma linha por visita), via função track_leads (migration 100).
 export async function GET(request: Request) {
@@ -41,6 +41,7 @@ export async function GET(request: Request) {
     p_busca: busca || null,
     p_limit: limit,
     p_offset: offset,
+    p_com_dados: searchParams.get('com_dados') === '1',
   })
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json(data)

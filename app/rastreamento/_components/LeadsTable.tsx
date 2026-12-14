@@ -30,17 +30,21 @@ type Lead = {
   valor: string | null
   moeda: string | null
   dados_abandono?: boolean
+  // aviso da Hotmart com dados do cliente: Abandono, Recusado (pagamento recusado) ou Iniciado (boleto/pix gerado)
+  aviso?: 'Abandono' | 'Recusado' | 'Iniciado' | null
+  detalhe?: string | null
   // cada compra do lead (principal, order bump, upsell) com o seu próprio envio à Meta
   recuperada?: boolean
   compras?: { produto: string | null; valor: string | null; moeda: string | null; enviada: boolean }[]
 }
-type Status = 'comprou' | 'checkout' | 'abandonou' | 'carrinho' | 'engajou' | 'visitou'
+type Status = 'comprou' | 'recusado' | 'checkout' | 'abandonou' | 'carrinho' | 'engajou' | 'visitou'
 type Resposta = { contagem: Partial<Record<Status, number>> | null; total: number; leads: Lead[] }
 
 // Status do lead = a etapa mais avançada que ele chegou. Checkout sem compra
 // só vira abandono de carrinho quando a Hotmart avisa (webhook); senão fica InitiateCheckout.
 const STATUS: { id: Status; label: string; ev: string; cor: string; fundo: string; borda: string }[] = [
   { id: 'comprou', label: 'Compra aprovada', ev: 'Purchase', cor: '#4ade80', fundo: 'rgba(34,197,94,0.12)', borda: 'rgba(34,197,94,0.35)' },
+  { id: 'recusado', label: 'Pagamento recusado', ev: 'avisado pela Hotmart', cor: '#f87171', fundo: 'rgba(239,68,68,0.12)', borda: 'rgba(239,68,68,0.35)' },
   { id: 'checkout', label: 'InitiateCheckout', ev: '', cor: '#c084fc', fundo: 'rgba(168,85,247,0.12)', borda: 'rgba(168,85,247,0.35)' },
   { id: 'abandonou', label: 'Abandono de carrinho', ev: 'avisado pela plataforma', cor: '#fbbf24', fundo: 'rgba(245,158,11,0.12)', borda: 'rgba(245,158,11,0.35)' },
   { id: 'carrinho', label: 'Adicionou ao carrinho', ev: 'AddToCart', cor: '#fb923c', fundo: 'rgba(249,115,22,0.12)', borda: 'rgba(249,115,22,0.35)' },
@@ -296,6 +300,7 @@ export function LeadsTable({ installationId, start, end, refreshTick }: {
 
   const [status, setStatus] = useState<Status | null>(null)
   const [busca, setBusca] = useState('')
+  const [comDados, setComDados] = useState(false)
   const [buscaAplicada, setBuscaAplicada] = useState('')
   const [dados, setDados] = useState<Resposta | null>(null)
   const [chaveCarregada, setChaveCarregada] = useState<string | null>(null)
@@ -306,7 +311,7 @@ export function LeadsTable({ installationId, start, end, refreshTick }: {
   const pedido = useRef(0)
   const qtdRef = useRef(POR_PAGINA)
 
-  const chave = `${installationId}|${start}|${end}|${status ?? ''}|${buscaAplicada}`
+  const chave = `${installationId}|${start}|${end}|${status ?? ''}|${buscaAplicada}|${comDados ? 1 : 0}`
   const carregando = chaveCarregada !== chave
 
   // Espera a pessoa parar de digitar pra buscar.
@@ -320,6 +325,7 @@ export function LeadsTable({ installationId, start, end, refreshTick }: {
     const q = new URLSearchParams({ installation_id: installationId, start, end, limit: String(limit), offset: String(offset) })
     if (status) q.set('status', status)
     if (buscaAplicada) q.set('busca', buscaAplicada)
+    if (comDados) q.set('com_dados', '1')
     try {
       const res = await fetch(`/api/track/events/leads?${q}`)
       const json = await res.json().catch(() => ({}))
@@ -335,7 +341,7 @@ export function LeadsTable({ installationId, start, end, refreshTick }: {
     } finally {
       if (id === pedido.current) { setChaveCarregada(chave); setMaisCarregando(false) }
     }
-  }, [installationId, start, end, status, buscaAplicada, chave])
+  }, [installationId, start, end, status, buscaAplicada, comDados, chave])
 
   useEffect(() => {
     // buscar só mexe no estado depois do fetch responder
@@ -388,6 +394,14 @@ export function LeadsTable({ installationId, start, end, refreshTick }: {
         >
           Todos <span className="opacity-70">{totalGeral.toLocaleString('pt-BR')}</span>
         </button>
+        <button
+          onClick={() => setComDados(v => !v)}
+          title="Mostra só quem deixou nome, e-mail ou telefone (compra, pagamento recusado, boleto/pix, abandono), pra recuperação de venda"
+          className={`rounded-full px-3 py-1 text-[11px] font-semibold ring-1 transition-colors ${comDados ? 'bg-indigo-500 text-white ring-indigo-500' : 'text-slate-400 ring-white/10 hover:text-slate-200'}`}
+        >
+          {comDados ? '✓ ' : ''}Só com dados do cliente
+        </button>
+        <span className="mx-0.5 w-px self-stretch bg-white/10" />
         {STATUS.map(s => (
           <button
             key={s.id}
@@ -473,8 +487,8 @@ export function LeadsTable({ installationId, start, end, refreshTick }: {
                       <div className="min-w-0 space-y-0.5">
                         <p className="truncate font-semibold text-slate-100" title={l.nome ?? ''}>{l.nome ?? 'Sem nome'}</p>
                         {l.dados_abandono && (
-                          <span className="inline-block max-w-full truncate rounded px-1.5 py-px text-[9px] font-semibold text-amber-300" style={{ background: 'rgba(245,158,11,0.12)' }} title="Dados do aviso de abandono de carrinho da Hotmart (chega 30 a 60 min depois), ligado a esta visita pelo produto, país e horário">
-                            dados do abandono
+                          <span className={`inline-block max-w-full truncate rounded px-1.5 py-px text-[9px] font-semibold ${l.aviso === 'Recusado' ? 'text-red-300' : l.aviso === 'Iniciado' ? 'text-purple-300' : 'text-amber-300'}`} style={{ background: l.aviso === 'Recusado' ? 'rgba(239,68,68,0.12)' : l.aviso === 'Iniciado' ? 'rgba(168,85,247,0.12)' : 'rgba(245,158,11,0.12)' }} title="Dados que a Hotmart mandou antes da compra, ligados a esta visita">
+                            {l.aviso === 'Recusado' ? 'dados da recusa' : l.aviso === 'Iniciado' ? 'dados do boleto/pix' : 'dados do abandono'}
                           </span>
                         )}
                         {l.email && <Copiavel texto={l.email} className="text-[10.5px] text-slate-400" />}
@@ -490,7 +504,9 @@ export function LeadsTable({ installationId, start, end, refreshTick }: {
                       <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: st.cor }} />
                       <span className="truncate">{st.label}</span>
                     </span>
-                    {st.ev && <p className="mt-1 truncate text-[10px] text-slate-600" title={st.ev}>{st.ev}</p>}
+                    {l.detalhe ? (
+                      <p className={`mt-1 line-clamp-2 text-[10px] ${l.aviso === 'Recusado' ? 'text-red-300' : 'text-slate-400'}`} title={l.detalhe}>{l.detalhe}</p>
+                    ) : st.ev && <p className="mt-1 truncate text-[10px] text-slate-600" title={st.ev}>{st.ev}</p>}
                     {l.status === 'comprou' && (() => {
                       const cs = l.compras ?? []
                       if (cs.length > 1) {
@@ -563,7 +579,7 @@ export function LeadsTable({ installationId, start, end, refreshTick }: {
         </div>
       )}
       <p className="border-t px-4 py-2.5 text-[10.5px] leading-snug text-slate-600 sm:px-5" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
-        Nome, e-mail e telefone vêm da venda aprovada ou do aviso de abandono de carrinho da Hotmart, que chega 30 a 60 minutos depois. Como a Hotmart não manda o código da visita, o abandono é ligado pelo produto, país e horário, e só quando não há dúvida.
+        Pagamento recusado (com o motivo) e boleto ou pix gerado vêm do aviso da Hotmart, ligados pelo código da visita. Nada disso vai pra Meta. Nome, e-mail e telefone vêm da venda aprovada, da recusa, do boleto/pix ou do aviso de abandono de carrinho da Hotmart, que chega 30 a 60 minutos depois. Como a Hotmart não manda o código da visita, o abandono é ligado pelo produto, país e horário, e só quando não há dúvida.
       </p>
     </div>
   )
