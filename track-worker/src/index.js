@@ -500,7 +500,10 @@ async function handleHotmartWebhook(request, env, ctx) {
   // Configurável por instalação: lista vazia = manda tudo (comportamento
   // antigo, continua valendo pra quem não configurou nada ainda).
   const purchaseProductIds = parseEnvJson(env.PURCHASE_PRODUCT_IDS_JSON, [])
-  const productAllowedForMeta = purchaseProductIds.length === 0 || (product.id != null && purchaseProductIds.includes(String(product.id)))
+  // Renovação de assinatura (recurrence_number 2+) chega como PURCHASE_APPROVED
+  // igual venda nova: conta no painel, mas nunca vai pra Meta.
+  const renovacao = Number(purchase.recurrence_number) > 1
+  const productAllowedForMeta = !renovacao && (purchaseProductIds.length === 0 || (product.id != null && purchaseProductIds.includes(String(product.id))))
 
   const userData = {}
   if (buyer.email) userData.em = await sha256Hex(buyer.email)
@@ -656,7 +659,7 @@ async function handleHotmartWebhook(request, env, ctx) {
     if (isTrackedSale) {
       console.log('[Rastreamento] /webhook/hotmart', { transaction: purchase.transaction, resultados: results })
     } else {
-      const motivo = !srcTracked ? 'src sem "-tracker", não é desse funil' : 'produto fora da lista de produtos enviados pro Meta (order bump/upsell)'
+      const motivo = !srcTracked ? 'src sem "-tracker", não é desse funil' : (renovacao ? 'renovação de assinatura' : 'produto fora da lista de produtos enviados pro Meta (order bump/upsell)')
       console.log(`[Rastreamento] /webhook/hotmart ignorado (${motivo}):`, { transaction: purchase.transaction, src: rawSrc, product_id: product.id })
     }
   }

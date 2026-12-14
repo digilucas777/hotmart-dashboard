@@ -1582,3 +1582,26 @@ test('recuperação: NÃO herda de outro aparelho (navegador diferente na mesma 
     globalThis.fetch = originalFetch
   }
 })
+
+test('webhook da Hotmart: renovação de assinatura (recurrence_number 2+) não vai pro Meta, primeiro pagamento vai', async () => {
+  const originalFetch = globalThis.fetch
+  const calls = []
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), init })
+    return new Response('{}', { status: 200 })
+  }
+  try {
+    const env = makeEnv()
+    await env.SESSIONS.put('sid:sess-ass', JSON.stringify({ fbp: 'fb.1.444', fbc: null, ip: '1.2.3.4', userAgent: 'ua' }))
+    const venda = (tx, rec) => new Request('https://sinal.teste.com/webhook/hotmart?secret=segredo123', {
+      method: 'POST',
+      body: JSON.stringify({ event: 'PURCHASE_APPROVED', data: { buyer: { name: 'Ana Souza', email: 'ana@exemplo.com' }, purchase: { transaction: tx, recurrence_number: rec, price: { value: 19.9, currency_value: 'USD' }, origin: { sck: 'sess-ass' } } } }),
+    })
+    await worker.fetch(venda('HPR2', 2), env)
+    assert.equal(calls.filter(c => c.url.includes('graph.facebook.com')).length, 0)
+    await worker.fetch(venda('HPR1', 1), env)
+    assert.equal(calls.filter(c => c.url.includes('graph.facebook.com')).length, 1)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
