@@ -17,12 +17,15 @@ const TEMA = {
 
 export type Status =
   | 'visitou' | 'engajou' | 'busca' | 'contato' | 'lead' | 'cadastro' | 'assinou' | 'personalizado'
-  | 'carrinho' | 'checkout' | 'comprou' | 'reembolsado' | 'abandonou' | 'recusado' | 'boleto'
+  | 'carrinho' | 'checkout' | 'comprou' | 'reembolsado' | 'abandonou' | 'recusado' | 'boleto' | 'pix' | 'pendente'
 
 export type StatusInfo = { id: Status; label: string; ev: string; cor: string; fundo: string; borda: string; opcional?: boolean }
 
-const c = (id: Status, label: string, ev: string, rgb: string, hex: string, opcional = false): StatusInfo =>
-  ({ id, label, ev, cor: hex, fundo: `rgba(${rgb},0.12)`, borda: `rgba(${rgb},0.35)`, opcional })
+// cor vem da variável --st-<id> do painel.css (tem versão pro tema claro); hex é o reserva
+const c = (id: Status, label: string, ev: string, _rgb: string, hex: string, opcional = false): StatusInfo => {
+  const v = `var(--st-${id}, ${hex})`
+  return { id, label, ev, cor: v, fundo: `color-mix(in srgb, ${v} 13%, transparent)`, borda: `color-mix(in srgb, ${v} 38%, transparent)`, opcional }
+}
 
 // Ordem padrão: navegação, eventos do meio do funil, compra e, no fim, recuperação.
 // Os "opcionais" só aparecem quando têm lead no período (ou estão escolhidos).
@@ -30,7 +33,7 @@ export const STATUS: StatusInfo[] = [
   c('visitou', 'Só visitou', 'PageView', '148,163,184', '#94a3b8'),
   c('engajou', 'Viu a página', 'ViewContent', '59,130,246', '#60a5fa'),
   c('personalizado', 'Evento personalizado', 'rolagem, clique, vídeo...', '129,140,248', '#818cf8', true),
-  c('busca', 'Fez uma busca', 'Search', '45,212,191', '#2dd4bf', true),
+  c('busca', 'Fez uma busca', 'Search', '56,189,248', '#38bdf8', true),
   c('contato', 'Pediu contato', 'Contact', '163,230,53', '#a3e635', true),
   c('lead', 'Virou lead', 'Lead', '244,114,182', '#f472b6', true),
   c('cadastro', 'Cadastro completo', 'CompleteRegistration', '167,139,250', '#a78bfa', true),
@@ -41,7 +44,9 @@ export const STATUS: StatusInfo[] = [
   c('reembolsado', 'Reembolsado', 'reembolso ou chargeback', '168,162,158', '#a8a29e', true),
   c('abandonou', 'Abandono de carrinho', AVISO, '245,158,11', '#fbbf24'),
   c('recusado', 'Pagamento recusado', AVISO, '239,68,68', '#f87171'),
-  c('boleto', 'Boleto/Pix gerado', AVISO, '34,211,238', '#22d3ee'),
+  c('boleto', 'Boleto gerado', AVISO, '34,211,238', '#22d3ee'),
+  c('pix', 'Pix gerado', AVISO, '45,212,191', '#2dd4bf'),
+  c('pendente', 'Pagamento pendente', AVISO, '253,224,71', '#fde047', true),
 ]
 export const STATUS_MAP = new Map(STATUS.map(s => [s.id, s]))
 const PADRAO = STATUS.map(s => s.id)

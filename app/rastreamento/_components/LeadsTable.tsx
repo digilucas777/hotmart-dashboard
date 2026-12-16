@@ -377,8 +377,8 @@ export function LeadsTable({ installationId, start, end, refreshTick }: {
 
       <div className="flex flex-wrap gap-1.5 px-4 pb-3 sm:px-5">
         <button
-          onClick={() => setStatus(null)}
-          className={`rounded-full px-3 py-1 text-[11px] font-semibold ring-1 transition-colors ${status === null ? 'bg-indigo-500 text-white ring-indigo-500' : 'text-slate-400 ring-white/10 hover:text-slate-200'}`}
+          onClick={() => { setStatus(null); setComDados(false) }}
+          className={`rounded-full px-3 py-1 text-[11px] font-semibold ring-1 transition-colors ${status === null && !comDados ? 'bg-indigo-500 text-white ring-indigo-500' : 'text-slate-400 ring-white/10 hover:text-slate-200'}`}
         >
           Todos <span className="opacity-70">{totalGeral.toLocaleString('pt-BR')}</span>
         </button>
@@ -463,7 +463,7 @@ export function LeadsTable({ installationId, start, end, refreshTick }: {
                         <p className="truncate font-semibold text-slate-100" title={l.nome ?? ''}>{l.nome ?? 'Sem nome'}</p>
                         {l.dados_abandono && (
                           <span className={`inline-block max-w-full truncate rounded px-1.5 py-px text-[9px] font-semibold ${l.aviso === 'Recusado' ? 'text-red-300' : l.aviso === 'Iniciado' ? 'text-cyan-300' : 'text-amber-300'}`} style={{ background: l.aviso === 'Recusado' ? 'rgba(239,68,68,0.12)' : l.aviso === 'Iniciado' ? 'rgba(34,211,238,0.12)' : 'rgba(245,158,11,0.12)' }} title="Dados que a Hotmart mandou antes da compra, ligados a esta visita">
-                            {l.aviso === 'Recusado' ? 'dados da recusa' : l.aviso === 'Iniciado' ? 'dados do boleto/pix' : 'dados do abandono'}
+                            {l.aviso === 'Recusado' ? 'dados da recusa' : l.aviso === 'Iniciado' ? (l.status === 'pix' ? 'dados do pix' : l.status === 'boleto' ? 'dados do boleto' : 'dados do pagamento pendente') : 'dados do abandono'}
                           </span>
                         )}
                         {l.email && <Copiavel texto={l.email} className="text-[10.5px] text-slate-400" />}

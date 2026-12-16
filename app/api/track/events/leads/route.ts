@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { getAuthenticatedUser } from '@/app/api/meta/_utils'
 import { canManageTracking } from '@/app/api/track/_utils'
 
-const STATUS = ['visitou', 'engajou', 'personalizado', 'busca', 'contato', 'lead', 'cadastro', 'assinou', 'carrinho', 'checkout', 'comprou', 'reembolsado', 'abandonou', 'recusado', 'boleto']
+const STATUS = ['visitou', 'engajou', 'personalizado', 'busca', 'contato', 'lead', 'cadastro', 'assinou', 'carrinho', 'checkout', 'comprou', 'reembolsado', 'abandonou', 'recusado', 'boleto', 'pix', 'pendente']
 
 // Lista de leads do painel (uma linha por visita), via função track_leads (migration 100).
 export async function GET(request: Request) {
