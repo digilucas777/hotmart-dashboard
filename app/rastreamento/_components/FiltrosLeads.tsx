@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent as PE } from 'react'
 import { createPortal } from 'react-dom'
-import { EyeOff, GripVertical, Pencil, Plus, RotateCcw, X } from 'lucide-react'
+import { EyeOff, GripVertical, Pencil, Plus, RotateCcw, X, ChevronDown } from 'lucide-react'
 
 // Filtros de status da tabela de leads. Cada cliente escolhe quais quer ver e
 // arrasta pra ordem que quiser (botão "editar"); a escolha fica salva na conta.
@@ -75,6 +75,8 @@ export function FiltrosLeads({ contagem, status, setStatus }: {
   const [editando, setEditando] = useState<Prefs | null>(null)
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
+  // celular: só os 3 primeiros filtros (e o selecionado); o resto abre no botão "mais"
+  const [abertos, setAbertos] = useState(false)
   // arraste: o item segue o ponteiro e os outros abrem espaço com animação
   const [arraste, setArraste] = useState<{ de: number; para: number; dy: number; passo: number } | null>(null)
   const linhas = useRef<(HTMLLIElement | null)[]>([])
@@ -158,17 +160,19 @@ export function FiltrosLeads({ contagem, status, setStatus }: {
     setEditando(null)
   }
 
+  const PRINCIPAIS = 3
+  const extras = visiveis.length - PRINCIPAIS
   const chipInativo = { color: TEMA.muted, boxShadow: `inset 0 0 0 1px ${TEMA.line}` }
   const n = (id: Status) => (contagem[id] ?? 0).toLocaleString('pt-BR')
 
   return (
     <>
-      {visiveis.map(s => (
+      {visiveis.map((s, i) => (
         <button
           key={s.id}
           onClick={() => setStatus(prev => (prev === s.id ? null : s.id))}
           title={s.ev || s.label}
-          className="flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors"
+          className={`${!abertos && i >= PRINCIPAIS && status !== s.id ? 'hidden sm:flex' : 'flex'} items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors`}
           style={status === s.id ? { background: s.fundo, color: s.cor, boxShadow: `inset 0 0 0 1px ${s.borda}` } : chipInativo}
         >
           <span className="h-1.5 w-1.5 rounded-full" style={{ background: s.cor }} />
@@ -176,6 +180,17 @@ export function FiltrosLeads({ contagem, status, setStatus }: {
           <span className="opacity-70">{n(s.id)}</span>
         </button>
       ))}
+      {extras > 0 && (
+        <button
+          onClick={() => setAbertos(a => !a)}
+          aria-expanded={abertos}
+          className="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors sm:hidden"
+          style={chipInativo}
+        >
+          <ChevronDown size={12} style={{ transform: abertos ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
+          {abertos ? 'recolher' : `mais ${extras}`}
+        </button>
+      )}
       <button
         onClick={() => { setErro(''); setEditando(e => (e ? null : prefs)) }}
         title="Escolher quais filtros aparecem e arrastar pra ordem que quiser"
