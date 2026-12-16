@@ -37,7 +37,7 @@ type Lead = {
   recuperada?: boolean
   compras?: { produto: string | null; valor: string | null; moeda: string | null; enviada: boolean }[]
 }
-type Status = 'comprou' | 'recusado' | 'checkout' | 'abandonou' | 'carrinho' | 'engajou' | 'visitou'
+type Status = 'comprou' | 'recusado' | 'boleto' | 'checkout' | 'abandonou' | 'carrinho' | 'engajou' | 'visitou'
 type Resposta = { contagem: Partial<Record<Status, number>> | null; total: number; leads: Lead[] }
 
 // Status do lead = a etapa mais avançada que ele chegou. Checkout sem compra
@@ -45,6 +45,7 @@ type Resposta = { contagem: Partial<Record<Status, number>> | null; total: numbe
 const STATUS: { id: Status; label: string; ev: string; cor: string; fundo: string; borda: string }[] = [
   { id: 'comprou', label: 'Compra aprovada', ev: 'Purchase', cor: '#4ade80', fundo: 'rgba(34,197,94,0.12)', borda: 'rgba(34,197,94,0.35)' },
   { id: 'recusado', label: 'Pagamento recusado', ev: 'avisado pela Hotmart', cor: '#f87171', fundo: 'rgba(239,68,68,0.12)', borda: 'rgba(239,68,68,0.35)' },
+  { id: 'boleto', label: 'Boleto/Pix gerado', ev: 'avisado pela Hotmart', cor: '#22d3ee', fundo: 'rgba(34,211,238,0.12)', borda: 'rgba(34,211,238,0.35)' },
   { id: 'checkout', label: 'InitiateCheckout', ev: '', cor: '#c084fc', fundo: 'rgba(168,85,247,0.12)', borda: 'rgba(168,85,247,0.35)' },
   { id: 'abandonou', label: 'Abandono de carrinho', ev: 'avisado pela plataforma', cor: '#fbbf24', fundo: 'rgba(245,158,11,0.12)', borda: 'rgba(245,158,11,0.35)' },
   { id: 'carrinho', label: 'Adicionou ao carrinho', ev: 'AddToCart', cor: '#fb923c', fundo: 'rgba(249,115,22,0.12)', borda: 'rgba(249,115,22,0.35)' },
@@ -487,7 +488,7 @@ export function LeadsTable({ installationId, start, end, refreshTick }: {
                       <div className="min-w-0 space-y-0.5">
                         <p className="truncate font-semibold text-slate-100" title={l.nome ?? ''}>{l.nome ?? 'Sem nome'}</p>
                         {l.dados_abandono && (
-                          <span className={`inline-block max-w-full truncate rounded px-1.5 py-px text-[9px] font-semibold ${l.aviso === 'Recusado' ? 'text-red-300' : l.aviso === 'Iniciado' ? 'text-purple-300' : 'text-amber-300'}`} style={{ background: l.aviso === 'Recusado' ? 'rgba(239,68,68,0.12)' : l.aviso === 'Iniciado' ? 'rgba(168,85,247,0.12)' : 'rgba(245,158,11,0.12)' }} title="Dados que a Hotmart mandou antes da compra, ligados a esta visita">
+                          <span className={`inline-block max-w-full truncate rounded px-1.5 py-px text-[9px] font-semibold ${l.aviso === 'Recusado' ? 'text-red-300' : l.aviso === 'Iniciado' ? 'text-cyan-300' : 'text-amber-300'}`} style={{ background: l.aviso === 'Recusado' ? 'rgba(239,68,68,0.12)' : l.aviso === 'Iniciado' ? 'rgba(34,211,238,0.12)' : 'rgba(245,158,11,0.12)' }} title="Dados que a Hotmart mandou antes da compra, ligados a esta visita">
                             {l.aviso === 'Recusado' ? 'dados da recusa' : l.aviso === 'Iniciado' ? 'dados do boleto/pix' : 'dados do abandono'}
                           </span>
                         )}
