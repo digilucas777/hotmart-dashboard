@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, GripVertical, Pencil, RotateCcw } from 'lucide-react'
+import { useEffect, useRef, useState, type PointerEvent as PE } from 'react'
+import { createPortal } from 'react-dom'
+import { EyeOff, GripVertical, Pencil, Plus, RotateCcw, X } from 'lucide-react'
 
 // Filtros de status da tabela de leads. Cada cliente escolhe quais quer ver e
 // arrasta pra ordem que quiser (botão "editar"); a escolha fica salva na conta.
@@ -11,6 +12,7 @@ const URL_PREFS = '/api/track/leads-filtros'
 const TEMA = {
   ink: '#e2e8f0', muted: '#94a3b8', faint: '#64748b', line: 'rgba(255,255,255,0.1)',
   surface: '#111120', accent: '#6366f1', accentInk: '#ffffff',
+  fundo: '#0d0d1a', raiz: '',
 }
 
 export type Status =
@@ -34,7 +36,7 @@ export const STATUS: StatusInfo[] = [
   c('cadastro', 'Cadastro completo', 'CompleteRegistration', '167,139,250', '#a78bfa', true),
   c('assinou', 'Assinou', 'Subscribe', '52,211,153', '#34d399', true),
   c('carrinho', 'Adicionou ao carrinho', 'AddToCart', '249,115,22', '#fb923c'),
-  c('checkout', 'InitiateCheckout', '', '168,85,247', '#c084fc'),
+  c('checkout', 'InitiateCheckout', 'abriu o checkout', '168,85,247', '#c084fc'),
   c('comprou', 'Compra aprovada', 'Purchase', '34,197,94', '#4ade80'),
   c('reembolsado', 'Reembolsado', 'reembolso ou chargeback', '168,162,158', '#a8a29e', true),
   c('abandonou', 'Abandono de carrinho', AVISO, '245,158,11', '#fbbf24'),
@@ -68,7 +70,10 @@ export function FiltrosLeads({ contagem, status, setStatus }: {
   const [editando, setEditando] = useState<Prefs | null>(null)
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
-  const arrastando = useRef<Status | null>(null)
+  // arraste: o item segue o ponteiro e os outros abrem espaço com animação
+  const [arraste, setArraste] = useState<{ de: number; para: number; dy: number; passo: number } | null>(null)
+  const linhas = useRef<(HTMLLIElement | null)[]>([])
+  const medida = useRef<{ y0: number; meios: number[] } | null>(null)
 
   useEffect(() => {
     let vivo = true
@@ -80,17 +85,63 @@ export function FiltrosLeads({ contagem, status, setStatus }: {
     .map(id => STATUS_MAP.get(id)!)
     .filter(s => !prefs.ocultos.includes(s.id) && (!s.opcional || (contagem[s.id] ?? 0) > 0 || status === s.id))
 
-  function mover(id: Status, para: number) {
-    setEditando(e => {
-      if (!e) return e
-      const ordem = e.ordem.filter(x => x !== id)
-      ordem.splice(Math.max(0, Math.min(para, ordem.length)), 0, id)
-      return { ...e, ordem }
-    })
-  }
   function alternar(id: Status) {
     setEditando(e => e && ({ ...e, ocultos: e.ocultos.includes(id) ? e.ocultos.filter(x => x !== id) : [...e.ocultos, id] }))
   }
+  const mostrados = editando ? editando.ordem.filter(id => !editando.ocultos.includes(id)) : []
+  const escondidos = editando ? editando.ordem.filter(id => editando.ocultos.includes(id)) : []
+
+  function comecar(e: PE<HTMLLIElement>, i: number) {
+    if (e.button !== 0) return
+    // no celular só arrasta pela alça, pra lista continuar rolando com o dedo
+    if (e.pointerType !== 'mouse' && !(e.target as HTMLElement).closest('[data-alca]')) return
+    if ((e.target as HTMLElement).closest('button')) return
+    const rects = linhas.current.slice(0, mostrados.length).map(el => el!.getBoundingClientRect())
+    if (rects.length < 2) return
+    medida.current = { y0: e.clientY, meios: rects.map(r => r.top + r.height / 2) }
+    e.currentTarget.setPointerCapture(e.pointerId)
+    e.preventDefault()
+    setArraste({ de: i, para: i, dy: 0, passo: rects[1].top - rects[0].top })
+  }
+  function mexer(e: PE<HTMLLIElement>) {
+    const m = medida.current
+    if (!arraste || !m) return
+    const dy = e.clientY - m.y0
+    const centro = m.meios[arraste.de] + dy
+    let para = 0
+    m.meios.forEach((y, k) => { if (k !== arraste.de && centro > y) para++ })
+    setArraste({ ...arraste, dy, para })
+  }
+  function soltar() {
+    if (arraste && arraste.para !== arraste.de) {
+      const id = mostrados[arraste.de]
+      // vizinho visível onde o item vai encaixar; os escondidos ficam onde estavam
+      const vizinho = mostrados[arraste.para]
+      const depois = arraste.para > arraste.de
+      setEditando(e => {
+        if (!e) return e
+        const ordem = e.ordem.filter(x => x !== id)
+        const pos = ordem.indexOf(vizinho)
+        ordem.splice(depois ? pos + 1 : pos, 0, id)
+        return { ...e, ordem }
+      })
+    }
+    setArraste(null); medida.current = null
+  }
+  function deslocamento(i: number): number {
+    if (!arraste) return 0
+    const { de, para, dy, passo: p } = arraste
+    if (i === de) return dy
+    if (de < para && i > de && i <= para) return -p
+    if (para < de && i >= para && i < de) return p
+    return 0
+  }
+  useEffect(() => {
+    if (!editando) return
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setEditando(null) }
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [editando])
   async function salvar() {
     if (!editando) return
     setSalvando(true); setErro('')
@@ -129,48 +180,85 @@ export function FiltrosLeads({ contagem, status, setStatus }: {
         <Pencil size={11} /> editar
       </button>
 
-      {editando && (
-        <div className="mt-2 w-full rounded-xl p-3" style={{ background: TEMA.surface, boxShadow: `inset 0 0 0 1px ${TEMA.line}` }}>
-          <p className="mb-2 text-[11px]" style={{ color: TEMA.muted }}>
-            Arraste pra mudar a ordem (ou use as setas) e desmarque o que não quer ver. Eventos que só aparecem quando acontecem estão marcados com &quot;quando tiver&quot;.
-          </p>
-          <ul className="grid gap-1">
-            {editando.ordem.map((id, i) => {
-              const s = STATUS_MAP.get(id)!
-              const mostra = !editando.ocultos.includes(id)
-              return (
-                <li
-                  key={id}
-                  draggable
-                  onDragStart={e => { arrastando.current = id; e.dataTransfer.effectAllowed = 'move' }}
-                  onDragOver={e => { e.preventDefault(); const de = arrastando.current; if (de && de !== id) mover(de, i) }}
-                  onDragEnd={() => { arrastando.current = null }}
-                  className="flex min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-[11.5px]"
-                  style={{ boxShadow: `inset 0 0 0 1px ${TEMA.line}`, opacity: mostra ? 1 : 0.5, cursor: 'grab' }}
-                >
-                  <GripVertical size={13} style={{ color: TEMA.faint }} className="shrink-0" />
-                  <input type="checkbox" checked={mostra} onChange={() => alternar(id)} className="shrink-0" style={{ accentColor: s.cor }} aria-label={`mostrar ${s.label}`} />
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: s.cor }} />
-                  <span className="truncate font-semibold" style={{ color: TEMA.ink }}>{s.label}</span>
-                  <span className="hidden truncate sm:inline" style={{ color: TEMA.faint }}>{s.ev}{s.opcional ? ' · quando tiver' : ''}</span>
-                  <span className="ml-auto shrink-0 tabular-nums" style={{ color: TEMA.muted }}>{n(id)}</span>
-                  <button type="button" onClick={() => mover(id, i - 1)} disabled={i === 0} className="shrink-0 rounded p-0.5 disabled:opacity-30" style={{ color: TEMA.muted }} aria-label="subir"><ArrowUp size={12} /></button>
-                  <button type="button" onClick={() => mover(id, i + 1)} disabled={i === editando.ordem.length - 1} className="shrink-0 rounded p-0.5 disabled:opacity-30" style={{ color: TEMA.muted }} aria-label="descer"><ArrowDown size={12} /></button>
-                </li>
-              )
-            })}
-          </ul>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button type="button" onClick={salvar} disabled={salvando} className="rounded-full px-3 py-1 text-[11px] font-semibold" style={{ background: TEMA.accent, color: TEMA.accentInk }}>
-              {salvando ? 'salvando...' : 'salvar'}
-            </button>
-            <button type="button" onClick={() => setEditando({ ordem: [...PADRAO], ocultos: [] })} className="flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold" style={chipInativo}>
-              <RotateCcw size={11} /> voltar ao padrão
-            </button>
-            <button type="button" onClick={() => setEditando(null)} className="rounded-full px-3 py-1 text-[11px] font-semibold" style={chipInativo}>cancelar</button>
-            {erro && <span className="text-[11px] text-rose-300">{erro}</span>}
+      {editando && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.55)' }} onPointerDown={e => { if (e.target === e.currentTarget) setEditando(null) }}>
+          <div role="dialog" aria-label="Organizar filtros de leads" className="flex max-h-[88vh] w-full max-w-[460px] flex-col rounded-2xl shadow-2xl" style={{ background: TEMA.fundo, boxShadow: `0 0 0 1px ${TEMA.line}, 0 24px 60px rgba(0,0,0,0.5)` }}>
+            <div className="flex items-start justify-between gap-3 px-5 pt-4">
+              <div className="min-w-0">
+                <h3 className="text-sm font-semibold" style={{ color: TEMA.ink }}>Organizar filtros</h3>
+                <p className="mt-0.5 text-[11.5px]" style={{ color: TEMA.muted }}>Segure e arraste pela alça <GripVertical size={11} className="inline" /> pra mudar a ordem.</p>
+              </div>
+              <button type="button" onClick={() => setEditando(null)} className="shrink-0 rounded-md p-1" style={{ color: TEMA.muted }} aria-label="fechar"><X size={16} /></button>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
+              <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider" style={{ color: TEMA.faint }}>aparecem ({mostrados.length})</p>
+              <ul className="relative grid gap-1.5" style={{ userSelect: arraste ? 'none' : undefined }}>
+                {mostrados.map((id, i) => {
+                  const s = STATUS_MAP.get(id)!
+                  const ativo = arraste?.de === i
+                  return (
+                    <li
+                      key={id}
+                      ref={el => { linhas.current[i] = el }}
+                      onPointerDown={e => comecar(e, i)}
+                      onPointerMove={mexer}
+                      onPointerUp={soltar}
+                      onPointerCancel={soltar}
+                      className="relative flex min-w-0 items-center gap-2 rounded-lg px-2 py-2 text-[12px]"
+                      style={{
+                        background: TEMA.surface,
+                        boxShadow: ativo ? `0 0 0 1px ${s.borda}, 0 10px 24px rgba(0,0,0,0.45)` : `inset 0 0 0 1px ${TEMA.line}`,
+                        transform: `translateY(${deslocamento(i)}px)${ativo ? ' scale(1.02)' : ''}`,
+                        transition: ativo ? 'box-shadow 120ms' : 'transform 160ms ease',
+                        zIndex: ativo ? 2 : 1,
+                        cursor: arraste ? 'grabbing' : 'grab',
+                      }}
+                    >
+                      <span data-alca className="-my-2 -ml-2 flex shrink-0 items-center self-stretch px-2" style={{ color: TEMA.faint, touchAction: 'none' }}><GripVertical size={15} /></span>
+                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: s.cor }} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold" style={{ color: TEMA.ink }}>{s.label}</span>
+                        <span className="block truncate text-[10.5px]" style={{ color: TEMA.faint }}>{s.ev || 'evento'}{s.opcional ? ' · só quando tiver' : ''}</span>
+                      </span>
+                      <span className="shrink-0 tabular-nums text-[11px]" style={{ color: TEMA.muted }}>{n(id)}</span>
+                      <button type="button" onClick={() => alternar(id)} className="shrink-0 rounded-md p-1" style={{ color: TEMA.muted }} title="esconder este filtro" aria-label={`esconder ${s.label}`}><EyeOff size={14} /></button>
+                    </li>
+                  )
+                })}
+              </ul>
+
+              {escondidos.length > 0 && (
+                <>
+                  <p className="mb-1.5 mt-4 text-[10.5px] font-semibold uppercase tracking-wider" style={{ color: TEMA.faint }}>escondidos ({escondidos.length}) · toque pra mostrar</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {escondidos.map(id => {
+                      const s = STATUS_MAP.get(id)!
+                      return (
+                        <button key={id} type="button" onClick={() => alternar(id)} className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold" style={chipInativo}>
+                          <Plus size={11} /><span className="h-1.5 w-1.5 rounded-full" style={{ background: s.cor }} />{s.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 border-t px-5 py-3" style={{ borderColor: TEMA.line }}>
+              <button type="button" onClick={() => setEditando({ ordem: [...PADRAO], ocultos: [] })} className="flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold" style={chipInativo}>
+                <RotateCcw size={11} /> padrão
+              </button>
+              {erro && <span className="text-[11px] text-rose-300">{erro}</span>}
+              <span className="flex-1" />
+              <button type="button" onClick={() => setEditando(null)} className="rounded-full px-3 py-1.5 text-[11px] font-semibold" style={chipInativo}>cancelar</button>
+              <button type="button" onClick={salvar} disabled={salvando} className="rounded-full px-4 py-1.5 text-[11px] font-semibold" style={{ background: TEMA.accent, color: TEMA.accentInk }}>
+                {salvando ? 'salvando...' : 'salvar'}
+              </button>
+            </div>
           </div>
-        </div>
+        </div>,
+        (TEMA.raiz && document.querySelector(TEMA.raiz)) || document.body,
       )}
     </>
   )
