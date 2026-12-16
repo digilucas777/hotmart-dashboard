@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { limparUtm } from '@/lib/track/utmLimpa'
 import { clip, safeEqual } from '@/lib/security/secrets'
 import { createClient } from '@supabase/supabase-js'
 
@@ -82,12 +83,12 @@ export async function POST(request: Request) {
     geo_postal_code: clip(body.geo_postal_code, 20),
     user_agent: clip(body.user_agent, 512),
     url: clip(body.url, 2048),
-    utm_source: clip(body.utm_source, 300),
-    utm_medium: clip(body.utm_medium, 300),
-    utm_campaign: clip(body.utm_campaign, 300),
-    utm_content: clip(body.utm_content, 300),
-    utm_term: clip(body.utm_term, 300),
-    src: clip(body.src, 300),
+    utm_source: clip(limparUtm(body.utm_source), 300),
+    utm_medium: clip(limparUtm(body.utm_medium), 300),
+    utm_campaign: clip(limparUtm(body.utm_campaign), 300),
+    utm_content: clip(limparUtm(body.utm_content), 300),
+    utm_term: clip(limparUtm(body.utm_term), 300),
+    src: clip(limparUtm(body.src), 300),
     raw_payload: body.raw_payload && JSON.stringify(body.raw_payload).length <= 8192 ? body.raw_payload : null,
   }
 

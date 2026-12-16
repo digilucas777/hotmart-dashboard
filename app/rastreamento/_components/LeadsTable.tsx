@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Search, Users, Copy, Check, ChevronDown } from 'lucide-react'
 import { FiltrosLeads, STATUS, STATUS_MAP, type Status } from './FiltrosLeads'
+import { PlataformaIcone } from './PlataformaIcone'
 import { createPortal } from 'react-dom'
 import { Spinner } from '@/components/ui/Spinner'
 
@@ -36,6 +37,7 @@ type Lead = {
   detalhe?: string | null
   // cada compra do lead (principal, order bump, upsell) com o seu próprio envio à Meta
   recuperada?: boolean
+  plataforma?: string | null
   compras?: { produto: string | null; valor: string | null; moeda: string | null; enviada: boolean }[]
 }
 type Resposta = { contagem: Partial<Record<Status, number>> | null; total: number; leads: Lead[] }
@@ -460,7 +462,7 @@ export function LeadsTable({ installationId, start, end, refreshTick }: {
                   <td className="px-1.5 py-2.5 align-top">
                     {l.nome || l.email ? (
                       <div className="min-w-0 space-y-0.5">
-                        <p className="truncate font-semibold text-slate-100" title={l.nome ?? ''}>{l.nome ?? 'Sem nome'}</p>
+                        <p className="flex min-w-0 items-center gap-1.5 font-semibold text-slate-100" title={l.nome ?? ''}><PlataformaIcone plataforma={l.plataforma} tamanho={16} /><span className="truncate">{l.nome ?? 'Sem nome'}</span></p>
                         {l.dados_abandono && (
                           <span className={`inline-block max-w-full truncate rounded px-1.5 py-px text-[9px] font-semibold ${l.aviso === 'Recusado' ? 'text-red-300' : l.aviso === 'Iniciado' ? 'text-cyan-300' : 'text-amber-300'}`} style={{ background: l.aviso === 'Recusado' ? 'rgba(239,68,68,0.12)' : l.aviso === 'Iniciado' ? 'rgba(34,211,238,0.12)' : 'rgba(245,158,11,0.12)' }} title="Dados que a Hotmart mandou antes da compra, ligados a esta visita">
                             {l.aviso === 'Recusado' ? 'dados da recusa' : l.aviso === 'Iniciado' ? (l.status === 'pix' ? 'dados do pix' : l.status === 'boleto' ? 'dados do boleto' : 'dados do pagamento pendente') : 'dados do abandono'}
