@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Search, Users, Copy, Check, ChevronDown } from 'lucide-react'
+import { FiltrosLeads, STATUS, STATUS_MAP, type Status } from './FiltrosLeads'
 import { createPortal } from 'react-dom'
 import { Spinner } from '@/components/ui/Spinner'
 
@@ -37,22 +38,8 @@ type Lead = {
   recuperada?: boolean
   compras?: { produto: string | null; valor: string | null; moeda: string | null; enviada: boolean }[]
 }
-type Status = 'comprou' | 'recusado' | 'boleto' | 'checkout' | 'abandonou' | 'carrinho' | 'engajou' | 'visitou'
 type Resposta = { contagem: Partial<Record<Status, number>> | null; total: number; leads: Lead[] }
 
-// Status do lead = a etapa mais avançada que ele chegou. Checkout sem compra
-// só vira abandono de carrinho quando a Hotmart avisa (webhook); senão fica InitiateCheckout.
-const STATUS: { id: Status; label: string; ev: string; cor: string; fundo: string; borda: string }[] = [
-  { id: 'comprou', label: 'Compra aprovada', ev: 'Purchase', cor: '#4ade80', fundo: 'rgba(34,197,94,0.12)', borda: 'rgba(34,197,94,0.35)' },
-  { id: 'recusado', label: 'Pagamento recusado', ev: 'avisado pela Hotmart', cor: '#f87171', fundo: 'rgba(239,68,68,0.12)', borda: 'rgba(239,68,68,0.35)' },
-  { id: 'boleto', label: 'Boleto/Pix gerado', ev: 'avisado pela Hotmart', cor: '#22d3ee', fundo: 'rgba(34,211,238,0.12)', borda: 'rgba(34,211,238,0.35)' },
-  { id: 'checkout', label: 'InitiateCheckout', ev: '', cor: '#c084fc', fundo: 'rgba(168,85,247,0.12)', borda: 'rgba(168,85,247,0.35)' },
-  { id: 'abandonou', label: 'Abandono de carrinho', ev: 'avisado pela plataforma', cor: '#fbbf24', fundo: 'rgba(245,158,11,0.12)', borda: 'rgba(245,158,11,0.35)' },
-  { id: 'carrinho', label: 'Adicionou ao carrinho', ev: 'AddToCart', cor: '#fb923c', fundo: 'rgba(249,115,22,0.12)', borda: 'rgba(249,115,22,0.35)' },
-  { id: 'engajou', label: 'Viu a página', ev: 'ViewContent', cor: '#60a5fa', fundo: 'rgba(59,130,246,0.12)', borda: 'rgba(59,130,246,0.3)' },
-  { id: 'visitou', label: 'Só visitou', ev: 'PageView', cor: '#94a3b8', fundo: 'rgba(148,163,184,0.10)', borda: 'rgba(148,163,184,0.25)' },
-]
-const STATUS_MAP = new Map(STATUS.map(s => [s.id, s]))
 const POR_PAGINA = 50
 
 const semId = (s: string | null) => (s ? s.split('|')[0].trim() || null : null)
@@ -403,20 +390,7 @@ export function LeadsTable({ installationId, start, end, refreshTick }: {
           {comDados ? '✓ ' : ''}Contém dados do cliente
         </button>
         <span className="mx-0.5 w-px self-stretch bg-white/10" />
-        {STATUS.map(s => (
-          <button
-            key={s.id}
-            onClick={() => setStatus(prev => (prev === s.id ? null : s.id))}
-            className="flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors"
-            style={status === s.id
-              ? { background: s.fundo, color: s.cor, boxShadow: `inset 0 0 0 1px ${s.borda}` }
-              : { color: '#94a3b8', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.1)' }}
-          >
-            <span className="h-1.5 w-1.5 rounded-full" style={{ background: s.cor }} />
-            {s.label}
-            <span className="opacity-70">{(contagem[s.id] ?? 0).toLocaleString('pt-BR')}</span>
-          </button>
-        ))}
+        <FiltrosLeads contagem={contagem} status={status} setStatus={setStatus} />
       </div>
 
       {erro && <p className="px-5 pb-4 text-xs text-rose-300">{erro}</p>}
@@ -456,7 +430,7 @@ export function LeadsTable({ installationId, start, end, refreshTick }: {
             ) : leads.length === 0 ? (
               <tr><td colSpan={10} className="py-14 text-center text-sm text-slate-600">Nenhum lead {status ? 'com esse status ' : ''}nesse período.</td></tr>
             ) : leads.map(l => {
-              const st = STATUS_MAP.get(l.status) ?? STATUS[STATUS.length - 1]
+              const st = STATUS_MAP.get(l.status) ?? STATUS_MAP.get('visitou')!
               const pos = posicionamento(l.utm_term, l.utm_source)
               const dh = dataHora(l.ultimo)
               const aoVivo = agoraMs - new Date(l.ultimo).getTime() < 2 * 60_000
