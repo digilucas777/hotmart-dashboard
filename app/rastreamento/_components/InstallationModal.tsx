@@ -582,6 +582,7 @@ export function InstallationModal({ open, installation, onClose, onSaved, onDepl
                 <div className="mt-2">
                   <p className={labelClass}>Evento Meta a disparar</p>
                   <EventPicker value={t.meta_event} onChange={v => updateTrigger(t._key, { meta_event: v })} />
+                  <label className="mt-2 flex items-center gap-2 text-xs text-slate-400"><input type="checkbox" checked={!!t.config?.so_painel} onChange={e => updateTrigger(t._key, { config: { ...t.config, so_painel: e.target.checked } })} /> só no painel (não envia pra Meta)</label>
                 </div>
               </div>
             ))}

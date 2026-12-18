@@ -4,7 +4,16 @@ function jsString(value) {
   return JSON.stringify(value ?? '')
 }
 
+// "Só no painel": o gatilho grava o evento no painel (rota /monitor, que não fala
+// com a Meta) em vez de mandar pra Meta.
 function buildTriggerCode(trigger) {
+  const code = buildTriggerCodeBase(trigger)
+  if (!trigger || !trigger.config || !trigger.config.so_painel) return code
+  const ev = jsString(trigger.meta_event)
+  return code.split('send(' + ev).join('sendPainel(' + ev)
+}
+
+function buildTriggerCodeBase(trigger) {
   if (!trigger.ativo) return ''
   const metaEvent = jsString(trigger.meta_event)
   const config = trigger.config || {}
@@ -268,6 +277,12 @@ export function buildSnippet({ sessionTtlDays, triggers, checkoutDomains, worker
   // mandaria a chamada pro próprio site do cliente, que não tem essa rota.
   var COLLECT_URL = ${jsString(workerOrigin || '')} + '/collect';
   var MONITOR_URL = ${jsString(workerOrigin || '')} + '/monitor';
+  function sendPainel(eventName){
+    try {
+      fetch(MONITOR_URL, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ event_name: eventName, session_id: sid, url: location.href }) }).catch(function(){});
+    } catch (e) {}
+  }
   var SESSION_TTL_SECONDS = ${sessionTtlSeconds};
 ${pixelLoaderCode}
   // Guarda cada dado da visita em 3 lugares (cookie, sessionStorage e
