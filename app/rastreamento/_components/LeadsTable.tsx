@@ -38,6 +38,7 @@ type Lead = {
   // cada compra do lead (principal, order bump, upsell) com o seu próprio envio à Meta
   recuperada?: boolean
   plataforma?: string | null
+  evento_nome?: string | null
   compras?: { produto: string | null; valor: string | null; moeda: string | null; enviada: boolean }[]
 }
 type Resposta = { contagem: Partial<Record<Status, number>> | null; total: number; leads: Lead[] }
@@ -477,9 +478,9 @@ export function LeadsTable({ installationId, start, end, refreshTick }: {
                     {local && <p className="truncate text-[10px] text-slate-600" title={local}>{local}</p>}
                   </td>
                   <td className="px-1.5 py-2.5 align-top">
-                    <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full px-2 py-0.5 text-[10.5px] font-semibold" style={{ background: st.fundo, color: st.cor, boxShadow: `inset 0 0 0 1px ${st.borda}` }} title={st.label}>
+                    <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full px-2 py-0.5 text-[10.5px] font-semibold" style={{ background: st.fundo, color: st.cor, boxShadow: `inset 0 0 0 1px ${st.borda}` }} title={l.status === 'personalizado' && l.evento_nome ? `Evento personalizado: ${l.evento_nome}` : st.label}>
                       <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: st.cor }} />
-                      <span className="truncate">{st.label}</span>
+                      <span className="truncate">{l.status === 'personalizado' && l.evento_nome ? l.evento_nome : st.label}</span>
                     </span>
                     {l.detalhe ? (
                       <p className={`mt-1 line-clamp-2 text-[10px] ${l.aviso === 'Recusado' ? 'text-red-300' : 'text-slate-400'}`} title={l.detalhe}>{l.detalhe}</p>

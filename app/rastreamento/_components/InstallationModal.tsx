@@ -49,22 +49,42 @@ const inputClass = 'w-full rounded-xl px-4 py-2.5 text-sm text-slate-100 placeho
 const inputStyle = { background: '#111120' }
 const labelClass = 'mb-1.5 block text-xs font-medium text-slate-500'
 
+// Evento personalizado: "Personalizado" abre um campo pro nome (ex: BaixouPDF). O nome vira o
+// próprio meta_event, vai pra Meta como evento personalizado e aparece nos leads.
 function EventPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const custom = value === 'Custom' || !META_EVENTS.includes(value)
+  const nome = value === 'Custom' ? '' : (custom ? value : '')
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {META_EVENTS.map(ev => (
-        <button
-          key={ev}
-          type="button"
-          onClick={() => onChange(ev)}
-          className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
-            value === ev ? 'bg-indigo-500 text-white' : 'text-slate-400 hover:bg-white/10'
-          }`}
-          style={value === ev ? undefined : { background: 'rgba(255,255,255,0.06)' }}
-        >
-          {ev}
-        </button>
-      ))}
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-1.5">
+        {META_EVENTS.map(ev => {
+          const on = ev === 'Custom' ? custom : value === ev
+          return (
+            <button
+              key={ev}
+              type="button"
+              onClick={() => onChange(ev)}
+              className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                on ? 'bg-indigo-500 text-white' : 'text-slate-400 hover:bg-white/10'
+              }`}
+              style={on ? undefined : { background: 'rgba(255,255,255,0.06)' }}
+            >
+              {ev === 'Custom' ? 'Personalizado' : ev}
+            </button>
+          )
+        })}
+      </div>
+      {custom && (
+        <input
+          className={inputClass}
+          style={inputStyle}
+          value={nome}
+          onChange={e => onChange(e.target.value.replace(/[^A-Za-z0-9_]/g, '').slice(0, 40) || 'Custom')}
+          placeholder="nome do evento, sem espaço (ex: BaixouPDF)"
+          autoComplete="off"
+          spellCheck={false}
+        />
+      )}
     </div>
   )
 }
