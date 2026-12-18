@@ -97,6 +97,9 @@ export function veioDeAnuncio({ url, fbc, utm, ref }) {
 // anúncio (fbclid ou _fbc) nunca entra aqui, mesmo usando VPN: assim nenhum lead de
 // anúncio perde o rastreio.
 export function isSuspeitoSemAnuncio({ asn, userAgent, adClick }) {
-  if (adClick) return false
+  // Com clique de anúncio só barra quando é servidor E Chrome desatualizado juntos:
+  // é o revisor de anúncios da Meta (Amazon em Oregon, Chrome antigo, com fbclid).
+  // Pessoa de verdade nunca navega de dentro de servidor, então lead real não cai aqui.
+  if (adClick) return DATACENTER_ASNS.has(Number(asn)) && chromeDesktopDesatualizado(userAgent)
   return DATACENTER_ASNS.has(Number(asn)) || chromeDesktopDesatualizado(userAgent)
 }
