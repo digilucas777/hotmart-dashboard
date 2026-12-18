@@ -482,6 +482,14 @@ export function LeadsTable({ installationId, start, end, refreshTick }: {
                       <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: st.cor }} />
                       <span className="truncate">{l.status === 'personalizado' && l.evento_nome ? l.evento_nome : st.label}</span>
                     </span>
+                    {l.evento_nome && l.status !== 'personalizado' && (() => {
+                      const pz = STATUS_MAP.get('personalizado')!
+                      return (
+                        <span className="mt-1 inline-flex max-w-full items-center gap-1 truncate rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ background: pz.fundo, color: pz.cor, boxShadow: `inset 0 0 0 1px ${pz.borda}` }} title={`Evento personalizado: ${l.evento_nome}`}>
+                          <span className="truncate">{l.evento_nome}</span>
+                        </span>
+                      )
+                    })()}
                     {l.detalhe ? (
                       <p className={`mt-1 line-clamp-2 text-[10px] ${l.aviso === 'Recusado' ? 'text-red-300' : 'text-slate-400'}`} title={l.detalhe}>{l.detalhe}</p>
                     ) : st.ev && <p className="mt-1 truncate text-[10px] text-slate-600" title={st.ev}>{st.ev}</p>}
